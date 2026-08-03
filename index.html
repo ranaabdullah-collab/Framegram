@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="theme-color" content="#0D0B0C" />
+<title>Framegram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #0D0B0C; overscroll-behavior: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  input, textarea, select { font: inherit; }
+  ::placeholder { color: #9B8F8C; opacity: 1; }
+  button { transition: transform 0.12s ease, opacity 0.12s ease, filter 0.12s ease; }
+  button:active { transform: scale(0.96); opacity: 0.85; }
+  input:focus, textarea:focus, select:focus { border-color: #D9A441 !important; box-shadow: 0 0 0 3px rgba(217,164,65,0.15); }
+  .sheet { animation: sheetUp 0.28s cubic-bezier(.22,1,.36,1) forwards; backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); }
+  .overlay { animation: overlayIn 0.2s ease forwards; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  @keyframes sheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .spin { animation: spin 0.8s linear infinite; display: inline-block; }
+  @keyframes drawBracket { to { stroke-dashoffset: 0; } }
+  .vf-bracket { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drawBracket 0.45s ease forwards; }
+  .vf-letter { opacity: 0; animation: fadeUp 0.35s ease forwards; animation-delay: 0.45s; }
+  @keyframes logoPop { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .splash-logo { animation: logoPop 0.6s cubic-bezier(.34,1.56,.64,1) forwards; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .splash-title { opacity: 0; animation: fadeUp 0.5s ease forwards; animation-delay: 0.4s; }
+  @keyframes splashOut { to { opacity: 0; } }
+  .splash-out { animation: splashOut 0.35s ease forwards; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback } = React;
+const h = React.createElement;
+
+const ACCENT = "#E8402C", AMBER = "#D9A441", BG = "#0D0B0C", SURFACE = "#171415",
+      SURFACE_2 = "#201C1D", TEXT = "#F5EFEA", TEXT_DIM = "#9B8F8C", BORDER = "#2A2525";
+const DISPLAY_FONT = "'Playfair Display', Georgia, 'Iowan Old Style', serif";
+const BODY_FONT = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+const APP_NAME = "Framegram";
+const NS = "framegram";
+const EMOJIS = ["😀","😂","😍","👍","🙏","🔥","🎉","😢","😮","❤️","👏","🤔"];
+
+const navBtn = { background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" };
+const inputStyle = { width: "100%", background: SURFACE_2, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 14px", color: TEXT, fontSize: 14, fontFamily: BODY_FONT, outline: "none", boxSizing: "border-box" };
+const smallLabel = { fontSize: 11.5, color: TEXT_DIM, marginBottom: 4, display: "block" };
+
+const SECURITY_QUESTIONS = ["What city were you born in?", "What was your first pet's name?", "What's your mother's maiden name?", "What was your first school?"];
+
+function Icon({ path, size = 22, color = TEXT, fill = "none", strokeWidth = 1.8, className }) {
+  return h("svg", { width: size, height: size, viewBox: "0 0 24 24", fill, stroke: color, strokeWidth, strokeLinecap: "round", strokeLinejoin: "round", className }, h("path", { d: path }));
+}
+const PATHS = {
+  heart: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z",
+  comment: "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z",
+  send: "M22 2 11 13 M22 2l-7 20-4-9-9-4 20-7Z",
+  bookmark: "M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z",
+  plus: "M12 5v14M5 12h14",
+  home: "M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35",
+  film: "M3 3h18v18H3z M7 3v18 M17 3v18 M3 8h4 M3 16h4 M17 8h4 M17 16h4",
+  user: "M20 21a8 8 0 1 0-16 0 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  x: "M18 6 6 18 M6 6l12 12",
+  camera: "M3 8h3l2-3h8l2 3h3v12H3V8Z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  arrowLeft: "M19 12H5 M12 19l-7-7 7-7",
+  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9",
+  download: "M12 3v12 M7 10l5 5 5-5 M4 21h16",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.32.4.6 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z",
+  lock: "M5 11h14v10H5V11Z M8 11V7a4 4 0 1 1 8 0v4",
+  block: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M4.9 4.9l14.2 14.2",
+  chevronDown: "M6 9l6 6 6-6",
+  refresh: "M21.5 12a9.5 9.5 0 1 1-3-6.95 M21.5 3v6h-6",
+  smiley: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M8 14s1.5 2 4 2 4-2 4-2 M9 9h.01 M15 9h.01",
+  image: "M3 5h18v14H3V5Z M8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z M21 15l-5-5-4 4-2-2-4 4",
+  video: "M15 10 20 6.5v11L15 14 M4 6h11v12H4z",
+  trash: "M3 6h18 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6",
+  bell: "M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0",
+  star: "M12 2.5 15 9l7 1-5 5 1.5 7-6.5-3.5L5 22l1.5-7-5-5 7-1Z",
+  mic: "M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z M19 10v1a7 7 0 0 1-14 0v-1 M12 18v4 M8 22h8",
+  stop: "M6 6h12v12H6z",
+  users: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
+  check: "M20 6 9 17l-5-5",
+};
+
+function LogoMark({ size = 30, animated = false }) {
+  const bracketStyle = (delay) => animated ? { animationDelay: delay } : { strokeDasharray: "none" };
+  const bracketClass = animated ? "vf-bracket" : "";
+  return h("svg", { width: size, height: size, viewBox: "0 0 100 100" },
+    h("defs", null, h("linearGradient", { id: "fgGrad", x1: "0", y1: "0", x2: "1", y2: "1" },
+      h("stop", { offset: "0%", stopColor: ACCENT }), h("stop", { offset: "100%", stopColor: AMBER }))),
+    h("rect", { x: 2, y: 2, width: 96, height: 96, rx: 26, fill: "url(#fgGrad)" }),
+    h("path", { d: "M14,30 L14,14 L30,14", fill: "none", stroke: BG, strokeWidth: 7.5, strokeLinecap: "round", strokeLinejoin: "round", pathLength: 1, className: bracketClass, style: bracketStyle("0.05s") }),
+    h("path", { d: "M70,14 L86,14 L86,30", fill: "none", stroke: BG, strokeWidth: 7.5, strokeLinecap: "round", strokeLinejoin: "round", pathLength: 1, className: bracketClass, style: bracketStyle("0.15s") }),
+    h("path", { d: "M86,70 L86,86 L70,86", fill: "none", stroke: BG, strokeWidth: 7.5, strokeLinecap: "round", strokeLinejoin: "round", pathLength: 1, className: bracketClass, style: bracketStyle("0.25s") }),
+    h("path", { d: "M30,86 L14,86 L14,70", fill: "none", stroke: BG, strokeWidth: 7.5, strokeLinecap: "round", strokeLinejoin: "round", pathLength: 1, className: bracketClass, style: bracketStyle("0.35s") }),
+    h("text", { x: 50, y: 54, textAnchor: "middle", dominantBaseline: "central", fontFamily: DISPLAY_FONT, fontWeight: 700, fontStyle: "italic", fontSize: 54, fill: BG, className: animated ? "vf-letter" : "" }, "F"));
+}
+
+function SplashScreen({ fadingOut }) {
+  return h("div", { className: fadingOut ? "splash-out" : "", style: { position: "fixed", inset: 0, background: BG, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 50 } },
+    h("div", { className: "splash-logo" }, h(LogoMark, { size: 84, animated: true })),
+    h("div", { className: "splash-title", style: { marginTop: 18, fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 28, color: TEXT } }, APP_NAME),
+    h("div", { className: "splash-title", style: { marginTop: 6, fontSize: 12.5, color: TEXT_DIM } }, "Every frame has a story"));
+}
+
+function Avatar({ handle, size = 36, image }) {
+  if (image) return h("div", { style: { width: size, height: size, borderRadius: "50%", flexShrink: 0, background: `url(${image}) center/cover`, border: `1px solid ${BORDER}` } });
+  return h("div", { style: { width: size, height: size, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#EDEAE6", border: `1px solid ${BORDER}` } },
+    h(Icon, { path: PATHS.user, size: size * 0.56, color: "#B0A9A2", strokeWidth: 1.8, fill: "#B0A9A2" }));
+}
+function MediaBox({ image, video, style }) {
+  if (video) return h("video", { src: video, controls: true, style: { ...style, background: "#000", objectFit: "cover" } });
+  if (image) return h("div", { style: { ...style, background: `url(${image}) center/cover` } });
+  return h("div", { style: { ...style, background: SURFACE_2 } });
+}
+function NavIcon({ active, path, onClick }) {
+  return h("button", { onClick, style: { ...navBtn, flexDirection: "column", gap: 5 } },
+    h(Icon, { path, size: 23, color: active ? ACCENT : TEXT }),
+    h("div", { style: { width: 4, height: 4, borderRadius: "50%", background: active ? ACCENT : "transparent", transition: "background 0.15s" } }));
+}
+
+function loadJSON(key, fallback) {
+  try { const v = localStorage.getItem(`${NS}:${key}`); return v ? JSON.parse(v) : fallback; }
+  catch (e) { return fallback; }
+}
+function saveJSON(key, value) { try { localStorage.setItem(`${NS}:${key}`, JSON.stringify(value)); } catch (e) {} }
+function pairKey(a, b) { return [a, b].sort().join("__"); }
+function extractYouTubeId(url) {
+  try {
+    const patterns = [/shorts\/([a-zA-Z0-9_-]{11})/, /[?&]v=([a-zA-Z0-9_-]{11})/, /youtu\.be\/([a-zA-Z0-9_-]{11})/, /embed\/([a-zA-Z0-9_-]{11})/];
+    for (const p of patterns) { const m = url.match(p); if (m) return m[1]; }
+    const cleaned = url.split("?")[0].replace(/\/$/, "");
+    const last = cleaned.split("/").pop();
+    if (last && /^[a-zA-Z0-9_-]{11}$/.test(last)) return last;
+  } catch (e) {}
+  return null;
+}
+function relTime(ts) {
+  const diff = Math.max(0, Date.now() - ts);
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m`;
+  const hrs = Math.floor(m / 60);
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
+}
+const STORY_LIFESPAN = 24 * 60 * 60 * 1000;
+function isStoryActive(story) { return !!story && (Date.now() - story.time < STORY_LIFESPAN); }
+
+// ---------- Auth ----------
+function AuthScreen({ onAuth, onResetPassword, flashToast, embedded, onDone }) {
+  const [mode, setMode] = useState("login");
+  const [handle, setHandle] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [secQuestion, setSecQuestion] = useState(SECURITY_QUESTIONS[0]);
+  const [secAnswer, setSecAnswer] = useState("");
+  const [error, setError] = useState("");
+  const [foundQuestion, setFoundQuestion] = useState("");
+  const [resetAnswer, setResetAnswer] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+
+  const submit = () => {
+    setError("");
+    const cleanHandle = handle.trim().toLowerCase().replace(/\s+/g, "_");
+    if (!cleanHandle || !password) { setError("Fill in every field."); return; }
+    if (mode === "signup") {
+      if (password !== confirm) { setError("Passwords don't match."); return; }
+      if (!secAnswer.trim()) { setError("Add a security answer."); return; }
+      const result = onAuth("signup", { handle: cleanHandle, password, email: email.trim(), phone: phone.trim(), secQuestion, secAnswer: secAnswer.trim().toLowerCase() });
+      if (result && !result.ok) setError(result.error); else if (onDone) onDone();
+    } else {
+      const result = onAuth("login", { handle: cleanHandle, password });
+      if (result && !result.ok) setError(result.error); else if (onDone) onDone();
+    }
+  };
+
+  const startReset = () => {
+    setError("");
+    const cleanHandle = handle.trim().toLowerCase().replace(/\s+/g, "_");
+    const acc = loadJSON("accounts", []).find(a => a.handle === cleanHandle);
+    if (!acc) { setError("No account with that username."); return; }
+    setFoundQuestion(acc.secQuestion);
+    setMode("forgot-2");
+  };
+  const finishReset = () => {
+    setError("");
+    const cleanHandle = handle.trim().toLowerCase().replace(/\s+/g, "_");
+    if (!newPassword) { setError("Enter a new password."); return; }
+    const result = onResetPassword(cleanHandle, resetAnswer.trim().toLowerCase(), newPassword);
+    if (!result.ok) { setError(result.error); return; }
+    flashToast("Password updated");
+    setMode("login"); setPassword(""); setResetAnswer(""); setNewPassword("");
+  };
+
+  if (mode === "forgot-1" || mode === "forgot-2") {
+    return h("div", { style: { display: "flex", flexDirection: "column", justifyContent: "center", flex: 1, padding: embedded ? 0 : "0 28px" } },
+      h("div", { style: { textAlign: "center", marginBottom: 24 } }, h("div", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 24, color: TEXT } }, "Reset password")),
+      mode === "forgot-1" && h(React.Fragment, null,
+        h("label", { style: smallLabel }, "Username"),
+        h("input", { style: inputStyle, value: handle, onChange: e => setHandle(e.target.value), autoCapitalize: "none" }),
+        error && h("div", { style: { color: ACCENT, fontSize: 12.5, marginTop: 10 } }, error),
+        h("button", { onClick: startReset, style: { marginTop: 16, width: "100%", padding: "12px 0", borderRadius: 10, border: "none", background: `linear-gradient(135deg, ${ACCENT}, ${AMBER})`, color: "#0D0B0C", boxShadow: "0 4px 14px rgba(232,64,44,0.32)", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Continue")),
+      mode === "forgot-2" && h(React.Fragment, null,
+        h("label", { style: smallLabel }, foundQuestion),
+        h("input", { style: { ...inputStyle, marginBottom: 10 }, placeholder: "Your answer", value: resetAnswer, onChange: e => setResetAnswer(e.target.value) }),
+        h("label", { style: smallLabel }, "New password"),
+        h("input", { style: inputStyle, type: "password", value: newPassword, onChange: e => setNewPassword(e.target.value) }),
+        error && h("div", { style: { color: ACCENT, fontSize: 12.5, marginTop: 10 } }, error),
+        h("button", { onClick: finishReset, style: { marginTop: 16, width: "100%", padding: "12px 0", borderRadius: 10, border: "none", background: `linear-gradient(135deg, ${ACCENT}, ${AMBER})`, color: "#0D0B0C", boxShadow: "0 4px 14px rgba(232,64,44,0.32)", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Set new password")),
+      h("button", { onClick: () => { setError(""); setMode("login"); }, style: { marginTop: 16, background: "none", border: "none", color: TEXT_DIM, fontSize: 13, cursor: "pointer" } }, "Back to log in"));
+  }
+
+  return h("div", { style: { display: "flex", flexDirection: "column", justifyContent: "center", flex: 1, padding: embedded ? 0 : "0 28px", overflowY: "auto" } },
+    !embedded && h("div", { style: { textAlign: "center", marginBottom: 28, marginTop: mode === "signup" ? 20 : 0 } },
+      h("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 10 } }, h(LogoMark, { size: 34 }), h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 34, color: TEXT } }, APP_NAME)),
+      h("div", { style: { fontSize: 13, color: TEXT_DIM, marginTop: 8 } }, "Every frame has a story")),
+    h("div", { style: { display: "flex", flexDirection: "column", gap: 10 } },
+      h("input", { style: inputStyle, placeholder: "Username", value: handle, onChange: e => setHandle(e.target.value), autoCapitalize: "none" }),
+      h("input", { style: inputStyle, placeholder: "Password", type: "password", value: password, onChange: e => setPassword(e.target.value) }),
+      mode === "signup" && h(React.Fragment, null,
+        h("input", { style: inputStyle, placeholder: "Confirm password", type: "password", value: confirm, onChange: e => setConfirm(e.target.value) }),
+        h("input", { style: inputStyle, placeholder: "Email (optional)", value: email, onChange: e => setEmail(e.target.value) }),
+        h("input", { style: inputStyle, placeholder: "Phone (optional)", value: phone, onChange: e => setPhone(e.target.value) }),
+        h("select", { style: inputStyle, value: secQuestion, onChange: e => setSecQuestion(e.target.value) }, SECURITY_QUESTIONS.map(q => h("option", { key: q, value: q }, q))),
+        h("input", { style: inputStyle, placeholder: "Security answer", value: secAnswer, onChange: e => setSecAnswer(e.target.value) }))),
+    error && h("div", { style: { color: ACCENT, fontSize: 12.5, marginTop: 10 } }, error),
+    h("button", { onClick: submit, style: { marginTop: 18, width: "100%", padding: "13px 0", borderRadius: 10, border: "none", background: `linear-gradient(135deg, ${ACCENT}, ${AMBER})`, color: "#0D0B0C", boxShadow: "0 4px 14px rgba(232,64,44,0.32)", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, mode === "signup" ? "Create account" : "Log in"),
+    mode === "login" && !embedded && h("button", { onClick: () => { setError(""); setMode("forgot-1"); }, style: { marginTop: 12, background: "none", border: "none", color: TEXT_DIM, fontSize: 12.5, cursor: "pointer" } }, "Forgot password?"),
+    h("button", { onClick: () => { setError(""); setMode(mode === "signup" ? "login" : "signup"); }, style: { marginTop: 14, background: "none", border: "none", color: TEXT_DIM, fontSize: 13, cursor: "pointer" } },
+      mode === "signup" ? "Already have an account? " : "New here? ", h("span", { style: { color: AMBER, fontWeight: 700 } }, mode === "signup" ? "Log in" : "Sign up")),
+    h("div", { style: { height: embedded ? 0 : 20 } }));
+}
+
+function emptyBucket() { return {}; }
+
+// ---------- Main app ----------
+function Framegram() {
+  const [session, setSession] = useState(null);
+  const [booted, setBooted] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashFading, setSplashFading] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [tab, setTab] = useState("home");
+  const [prevTab, setPrevTab] = useState("home");
+
+  const [posts, setPosts] = useState(() => loadJSON("posts", []));
+  const [reels, setReels] = useState(() => loadJSON("reels", []));
+  const [follows, setFollows] = useState(() => loadJSON("follows", []));
+  const [stories, setStories] = useState(() => loadJSON("stories", {}));
+  const [highlights, setHighlights] = useState(() => loadJSON("highlights", {}));
+  const [groups, setGroups] = useState(() => loadJSON("groups", []));
+  const [savedMap, setSavedMap] = useState(() => loadJSON("saved", {}));
+  const [chats, setChats] = useState(() => loadJSON("chats", {}));
+  const [activity, setActivity] = useState(() => loadJSON("activity", []));
+  const [savedLogins, setSavedLogins] = useState(() => loadJSON("savedLogins", []));
+
+  const [showComposer, setShowComposer] = useState(false);
+  const [showReelComposer, setShowReelComposer] = useState(false);
+  const [openComments, setOpenComments] = useState(null);
+  const fileInputRef = useRef(null);
+  const storyInputRef = useRef(null);
+  const chatFileRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const scrollRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const [draftMedia, setDraftMedia] = useState(null);
+  const [draftIsVideo, setDraftIsVideo] = useState(false);
+  const [draftCaption, setDraftCaption] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [reelUrl, setReelUrl] = useState("");
+  const [reelCaption, setReelCaption] = useState("");
+  const [reelError, setReelError] = useState("");
+
+  const [activeChat, setActiveChat] = useState(null);
+  const [activeGroup, setActiveGroup] = useState(null);
+  const [newMsgMode, setNewMsgMode] = useState("direct");
+  const [groupSelection, setGroupSelection] = useState([]);
+  const [groupName, setGroupName] = useState("");
+  const [messageDraft, setMessageDraft] = useState("");
+  const [showNewMessage, setShowNewMessage] = useState(false);
+  const [newMsgQuery, setNewMsgQuery] = useState("");
+  const [showEmoji, setShowEmoji] = useState(false);
+
+  const [viewingProfile, setViewingProfile] = useState(null);
+  const [profileSubTab, setProfileSubTab] = useState("posts");
+  const [showSettings, setShowSettings] = useState(false);
+  const [settingsView, setSettingsView] = useState("main");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSwitcher, setShowSwitcher] = useState(false);
+  const [addingAccount, setAddingAccount] = useState(false);
+  const [viewingStory, setViewingStory] = useState(null);
+  const [viewingHighlight, setViewingHighlight] = useState(null);
+  const [showStoryViewers, setShowStoryViewers] = useState(false);
+
+  const flashToast = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(null), 1900); }, []);
+
+  const reloadAll = useCallback(() => {
+    setPosts(loadJSON("posts", []));
+    setReels(loadJSON("reels", []));
+    setFollows(loadJSON("follows", []));
+    setStories(loadJSON("stories", {}));
+    setSavedMap(loadJSON("saved", {}));
+    setChats(loadJSON("chats", {}));
+    setActivity(loadJSON("activity", []));
+    setSavedLogins(loadJSON("savedLogins", []));
+    setHighlights(loadJSON("highlights", {}));
+    setGroups(loadJSON("groups", []));
+    const s = loadJSON("session", null);
+    if (s && s.handle) {
+      const match = loadJSON("accounts", []).find(a => a.handle === s.handle);
+      if (match) setSession(match);
+    }
+    flashToast("Refreshed");
+  }, [flashToast]);
+
+  const handleTouchStart = (e) => {
+    touchStartYRef.current = scrollRef.current && scrollRef.current.scrollTop <= 0 ? e.touches[0].clientY : null;
+  };
+  const handleTouchMove = (e) => {
+    if (touchStartYRef.current == null) return;
+    const delta = e.touches[0].clientY - touchStartYRef.current;
+    if (delta > 0) setPullDistance(Math.min(delta * 0.5, 70));
+  };
+  const handleTouchEnd = () => {
+    if (pullDistance > 46) {
+      setIsRefreshing(true);
+      reloadAll();
+      setTimeout(() => { setIsRefreshing(false); setPullDistance(0); }, 600);
+    } else {
+      setPullDistance(0);
+    }
+    touchStartYRef.current = null;
+  };
+
+  useEffect(() => {
+    const s = loadJSON("session", null);
+    if (s && s.handle) {
+      const match = loadJSON("accounts", []).find(a => a.handle === s.handle);
+      if (match) setSession(match);
+    }
+    setBooted(true);
+  }, []);
+
+  useEffect(() => {
+    const fadeTimer = setTimeout(() => setSplashFading(true), 1150);
+    const hideTimer = setTimeout(() => setShowSplash(false), 1500);
+    return () => { clearTimeout(fadeTimer); clearTimeout(hideTimer); };
+  }, []);
+
+  const persistPosts = useCallback(n => { setPosts(n); saveJSON("posts", n); }, []);
+  const persistReels = useCallback(n => { setReels(n); saveJSON("reels", n); }, []);
+  const persistChats = useCallback(n => { setChats(n); saveJSON("chats", n); }, []);
+  const persistFollows = useCallback(n => { setFollows(n); saveJSON("follows", n); }, []);
+  const persistStories = useCallback(n => { setStories(n); saveJSON("stories", n); }, []);
+  const persistHighlights = useCallback(n => { setHighlights(n); saveJSON("highlights", n); }, []);
+  const addToHighlights = (handle, item) => {
+    const mine = highlights[handle] || [];
+    persistHighlights({ ...highlights, [handle]: [{ id: `hl-${Date.now()}`, ownerHandle: handle, ...item, time: Date.now() }, ...mine] });
+    flashToast("Added to highlights");
+  };
+  const removeHighlight = (hl) => {
+    const mine = (highlights[hl.ownerHandle] || []).filter(h2 => h2.id !== hl.id);
+    persistHighlights({ ...highlights, [hl.ownerHandle]: mine });
+    setViewingHighlight(null);
+    flashToast("Removed from highlights");
+  };
+  const deleteHighlight = (handle, id) => {
+    persistHighlights({ ...highlights, [handle]: (highlights[handle] || []).filter(h2 => h2.id !== id) });
+    setViewingHighlight(null);
+    flashToast("Removed from highlights");
+  };
+  const persistSaved = useCallback(n => { setSavedMap(n); saveJSON("saved", n); }, []);
+  const persistActivity = useCallback(n => { setActivity(n); saveJSON("activity", n); }, []);
+  const logActivity = (entry) => persistActivity([{ id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, time: Date.now(), ...entry }, ...activity].slice(0, 300));
+
+  const updateAccount = (handle, patch) => {
+    const accounts = loadJSON("accounts", []);
+    const next = accounts.map(a => a.handle === handle ? { ...a, ...patch } : a);
+    saveJSON("accounts", next);
+    if (session && session.handle === handle) setSession({ ...session, ...patch });
+  };
+
+  const rememberLogin = (handle) => {
+    const next = savedLogins.includes(handle) ? savedLogins : [...savedLogins, handle];
+    setSavedLogins(next);
+    saveJSON("savedLogins", next);
+  };
+
+  const handleAuth = (mode, data) => {
+    let accounts = loadJSON("accounts", []);
+    if (mode === "signup") {
+      if (accounts.find(a => a.handle === data.handle)) return { ok: false, error: "That username is taken." };
+      const newAcc = { handle: data.handle, password: data.password, hue: Math.floor(Math.random() * 360), bio: "", email: data.email || "", phone: data.phone || "", secQuestion: data.secQuestion, secAnswer: data.secAnswer, private: false, blocked: [] };
+      accounts = [...accounts, newAcc];
+      saveJSON("accounts", accounts);
+      saveJSON("session", { handle: newAcc.handle });
+      setSession(newAcc);
+      rememberLogin(newAcc.handle);
+      flashToast("Account created");
+      return { ok: true };
+    } else {
+      const match = accounts.find(a => a.handle === data.handle && a.password === data.password);
+      if (!match) return { ok: false, error: "Wrong username or password." };
+      saveJSON("session", { handle: data.handle });
+      setSession(match);
+      rememberLogin(match.handle);
+      flashToast(`Welcome back, ${match.handle}`);
+      return { ok: true };
+    }
+  };
+
+  const handleResetPassword = (handle, answer, newPassword) => {
+    const accounts = loadJSON("accounts", []);
+    const acc = accounts.find(a => a.handle === handle);
+    if (!acc) return { ok: false, error: "Account not found." };
+    if ((acc.secAnswer || "") !== answer) return { ok: false, error: "That answer doesn't match." };
+    saveJSON("accounts", accounts.map(a => a.handle === handle ? { ...a, password: newPassword } : a));
+    return { ok: true };
+  };
+
+  const switchAccount = (handle) => {
+    const match = loadJSON("accounts", []).find(a => a.handle === handle);
+    if (!match) return;
+    saveJSON("session", { handle });
+    setSession(match);
+    setShowSwitcher(false);
+    setTab("home");
+    setViewingProfile(null);
+    flashToast(`Switched to ${handle}`);
+  };
+
+  const logOut = () => { saveJSON("session", {}); setSession(null); setTab("home"); setViewingProfile(null); };
+
+  const isBlockedEitherWay = (a, b) => {
+    const accounts = loadJSON("accounts", []);
+    const accA = accounts.find(x => x.handle === a);
+    const accB = accounts.find(x => x.handle === b);
+    return (accA && (accA.blocked || []).includes(b)) || (accB && (accB.blocked || []).includes(a));
+  };
+  const isPrivateAcc = (handle) => {
+    const acc = loadJSON("accounts", []).find(a => a.handle === handle);
+    return !!(acc && acc.private);
+  };
+  const toggleBlock = (targetHandle) => {
+    if (!session) return;
+    const blocked = session.blocked || [];
+    const next = blocked.includes(targetHandle) ? blocked.filter(h => h !== targetHandle) : [...blocked, targetHandle];
+    updateAccount(session.handle, { blocked: next });
+    if (!blocked.includes(targetHandle)) {
+      persistFollows(follows.filter(([f, t]) => !((f === session.handle && t === targetHandle) || (f === targetHandle && t === session.handle))));
+      flashToast(`Blocked ${targetHandle}`);
+    } else {
+      flashToast(`Unblocked ${targetHandle}`);
+    }
+  };
+
+  const toggleLike = (id) => {
+    if (!session) return;
+    const post = posts.find(p => p.id === id);
+    if (!post) return;
+    const likedBy = post.likedBy || [];
+    const already = likedBy.includes(session.handle);
+    persistPosts(posts.map(p => p.id === id ? { ...p, likedBy: already ? likedBy.filter(x => x !== session.handle) : [...likedBy, session.handle] } : p));
+    if (!already && post.handle !== session.handle) logActivity({ type: "like", actor: session.handle, target: post.handle, postId: id });
+  };
+
+  const toggleSave = (postId) => {
+    if (!session) return;
+    const mine = savedMap[session.handle] || [];
+    const next = mine.includes(postId) ? mine.filter(id => id !== postId) : [...mine, postId];
+    persistSaved({ ...savedMap, [session.handle]: next });
+    flashToast(mine.includes(postId) ? "Removed from saved" : "Saved");
+  };
+
+  const downloadPost = (post) => {
+    if (!post.image && !post.video) return;
+    const a = document.createElement("a");
+    a.href = post.image || post.video;
+    a.download = `${NS}-${post.id}.${post.video ? "mp4" : "jpg"}`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  };
+  const deletePost = (id) => { persistPosts(posts.filter(p => p.id !== id)); flashToast("Post deleted"); };
+  const deleteStory = (handle) => {
+    const next = { ...stories };
+    delete next[handle];
+    persistStories(next);
+    setViewingStory(null);
+    flashToast("Story deleted");
+  };
+
+  const followerCount = handle => follows.filter(([, t]) => t === handle).length;
+  const followingCount = handle => follows.filter(([f]) => f === handle).length;
+  const isFollowing = handle => session && follows.some(([f, t]) => f === session.handle && t === handle);
+  const toggleFollow = targetHandle => {
+    if (!session || targetHandle === session.handle) return;
+    const already = isFollowing(targetHandle);
+    persistFollows(already ? follows.filter(([f, t]) => !(f === session.handle && t === targetHandle)) : [...follows, [session.handle, targetHandle]]);
+    if (!already) logActivity({ type: "follow", actor: session.handle, target: targetHandle });
+  };
+
+  const readAsMedia = (file, cb) => {
+    const reader = new FileReader();
+    reader.onload = () => cb(reader.result, file.type.startsWith("video"));
+    reader.readAsDataURL(file);
+  };
+  const handleFile = e => { const f = e.target.files && e.target.files[0]; if (!f) return; readAsMedia(f, (data, isVideo) => { setDraftMedia(data); setDraftIsVideo(isVideo); }); e.target.value = ""; };
+  const handleStoryFile = e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f || !session) return;
+    readAsMedia(f, (data, isVideo) => { persistStories({ ...stories, [session.handle]: { image: isVideo ? null : data, video: isVideo ? data : null, time: Date.now(), viewers: [] } }); flashToast("Story added"); });
+    e.target.value = "";
+  };
+  const openStory = (handle) => {
+    const story = stories[handle];
+    if (!story || !isStoryActive(story)) { if (story) flashToast("This story has expired"); return; }
+    if (handle !== session.handle) {
+      const viewers = story.viewers || [];
+      if (!viewers.some(v => v.handle === session.handle)) {
+        persistStories({ ...stories, [handle]: { ...story, viewers: [...viewers, { handle: session.handle, time: Date.now() }] } });
+      }
+    }
+    setViewingStory(handle);
+  };
+
+  const submitPost = () => {
+    if (!draftMedia || !session) return;
+    setPosting(true);
+    persistPosts([{ id: `post-${Date.now()}`, handle: session.handle, hue: session.hue, caption: draftCaption.trim(), likedBy: [], comments: [], image: draftIsVideo ? null : draftMedia, video: draftIsVideo ? draftMedia : null, time: "now" }, ...posts]);
+    setPosting(false); setShowComposer(false); setDraftMedia(null); setDraftIsVideo(false); setDraftCaption("");
+    flashToast("Posted to your feed"); setTab("home");
+  };
+
+  const submitReel = () => {
+    setReelError("");
+    const id = extractYouTubeId(reelUrl.trim());
+    if (!id) { setReelError("Paste a valid YouTube video or Shorts link."); return; }
+    persistReels([{ id: `reel-${Date.now()}`, youtubeId: id, handle: session.handle, caption: reelCaption.trim(), addedAt: Date.now() }, ...reels]);
+    setShowReelComposer(false); setReelUrl(""); setReelCaption(""); flashToast("Reel added");
+  };
+  const removeReel = (id) => persistReels(reels.filter(r => r.id !== id));
+
+  const addComment = id => {
+    if (!commentDraft.trim() || !session) return;
+    const post = posts.find(p => p.id === id);
+    persistPosts(posts.map(p => p.id === id ? { ...p, comments: [...p.comments, { handle: session.handle, text: commentDraft.trim() }] } : p));
+    if (post && post.handle !== session.handle) logActivity({ type: "comment", actor: session.handle, target: post.handle, postId: id, text: commentDraft.trim() });
+    setCommentDraft("");
+  };
+
+  const persistGroups = useCallback(n => { setGroups(n); saveJSON("groups", n); }, []);
+  const openConversation = contactHandle => {
+    if (session && isBlockedEitherWay(session.handle, contactHandle)) { flashToast("You can't message this account"); return; }
+    setActiveGroup(null); setActiveChat(contactHandle); setTab("messages"); setShowNewMessage(false);
+  };
+  const openGroup = (id) => { setActiveChat(null); setActiveGroup(id); setTab("messages"); setShowNewMessage(false); };
+
+  const toggleGroupMember = (handle) => setGroupSelection(sel => sel.includes(handle) ? sel.filter(h2 => h2 !== handle) : [...sel, handle]);
+  const createGroup = () => {
+    if (groupSelection.length === 0) { flashToast("Pick at least one person"); return; }
+    const members = [session.handle, ...groupSelection];
+    const name = groupName.trim() || members.filter(h2 => h2 !== session.handle).slice(0, 3).join(", ");
+    const id = `grp-${Date.now()}`;
+    persistGroups([...groups, { id, name, members, createdBy: session.handle, time: Date.now() }]);
+    setGroupSelection([]); setGroupName(""); setNewMsgMode("direct");
+    openGroup(id);
+  };
+
+  const sendMessage = (extra) => {
+    if ((!activeChat && !activeGroup) || !session) return;
+    const payload = extra || (messageDraft.trim() ? { text: messageDraft.trim() } : null);
+    if (!payload) return;
+    const key = activeGroup ? `group:${activeGroup}` : pairKey(session.handle, activeChat);
+    const now = new Date();
+    const stamp = now.getHours() + ":" + String(now.getMinutes()).padStart(2, "0");
+    const thread = chats[key] || [];
+    persistChats({ ...chats, [key]: [...thread, { from: session.handle, time: stamp, ...payload }] });
+    setMessageDraft(""); setShowEmoji(false);
+  };
+  const handleChatFile = e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    readAsMedia(f, (data, isVideo) => sendMessage(isVideo ? { video: data } : { image: data }));
+    e.target.value = "";
+  };
+  const startRecording = () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { flashToast("Voice messages aren't supported in this browser"); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+      const mr = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      mr.ondataavailable = e => audioChunksRef.current.push(e.data);
+      mr.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        const reader = new FileReader();
+        reader.onload = () => sendMessage({ audio: reader.result });
+        reader.readAsDataURL(blob);
+        stream.getTracks().forEach(t => t.stop());
+      };
+      mr.start();
+      mediaRecorderRef.current = mr;
+      setIsRecording(true);
+    }).catch(() => flashToast("Microphone access was denied"));
+  };
+  const stopRecording = () => {
+    if (mediaRecorderRef.current) mediaRecorderRef.current.stop();
+    setIsRecording(false);
+  };
+
+  const goToProfile = handle => { setPrevTab(tab); setViewingProfile(handle === (session && session.handle) ? null : handle); setProfileSubTab("posts"); setTab("profile"); };
+  const activeStory = (handle) => { const s = stories[handle]; return isStoryActive(s) ? s : null; };
+  const avatarOf = (handle) => {
+    if (session && handle === session.handle) return session.avatar || null;
+    const acc = allAccounts.find(a => a.handle === handle);
+    return acc ? acc.avatar || null : null;
+  };
+
+  const allAccounts = loadJSON("accounts", []);
+  const shell = { maxWidth: 460, margin: "0 auto", background: `radial-gradient(120% 60% at 50% -10%, #211c1a 0%, ${BG} 55%)`, color: TEXT, fontFamily: BODY_FONT, minHeight: "100vh", display: "flex", flexDirection: "column", position: "relative" };
+
+  if (!booted) return h("div", { style: shell });
+
+  if (showSplash) return h("div", { style: shell }, h(SplashScreen, { fadingOut: splashFading }));
+
+  if (!session) {
+    return h("div", { style: shell },
+      h(AuthScreen, { onAuth: handleAuth, onResetPassword: handleResetPassword, flashToast }),
+      toast && h("div", { style: { position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", background: SURFACE_2, border: `1px solid ${BORDER}`, padding: "8px 16px", borderRadius: 20, fontSize: 12.5 } }, toast));
+  }
+
+  const canSeePosts = (handle) => handle === session.handle || !isBlockedEitherWay(session.handle, handle);
+  const canSeeGrid = (handle) => handle === session.handle || (!isPrivateAcc(handle) || isFollowing(handle));
+  const visiblePosts = posts.filter(p => canSeePosts(p.handle) && canSeeGrid(p.handle));
+
+  const profileHandle = viewingProfile || session.handle;
+  const isOwnProfile = profileHandle === session.handle;
+  const profileInfo = isOwnProfile ? session : (allAccounts.find(a => a.handle === profileHandle) || { handle: profileHandle, hue: 0, bio: "" });
+  const blockedEitherWay = !isOwnProfile && isBlockedEitherWay(session.handle, profileHandle);
+  const iBlockedThem = (session.blocked || []).includes(profileHandle);
+  const profilePosts = posts.filter(p => p.handle === profileHandle);
+  const canSeeThisGrid = isOwnProfile || canSeeGrid(profileHandle);
+  const savedPostIds = savedMap[session.handle] || [];
+  const savedPosts = posts.filter(p => savedPostIds.includes(p.id));
+
+  const myConversations = Object.keys(chats).filter(key => key.split("__").includes(session.handle) && !key.startsWith("group:") && !isBlockedEitherWay(session.handle, key.split("__").find(x => x !== session.handle)))
+    .map(key => { const [a, b] = key.split("__"); const contact = a === session.handle ? b : a; const thread = chats[key]; return { contact, key, last: thread[thread.length - 1] }; });
+  const myGroups = groups.filter(g => g.members.includes(session.handle))
+    .map(g => { const thread = chats[`group:${g.id}`] || []; return { ...g, last: thread[thread.length - 1] }; });
+
+  const searchResults = searchQuery.trim() ? allAccounts.filter(a => a.handle.includes(searchQuery.trim().toLowerCase()) && a.handle !== session.handle && !isBlockedEitherWay(session.handle, a.handle)) : [];
+  const newMsgResults = allAccounts.filter(a => a.handle !== session.handle && a.handle.includes(newMsgQuery.trim().toLowerCase()) && !isBlockedEitherWay(session.handle, a.handle));
+  const myActivity = activity.filter(e => e.target === session.handle);
+  const switcherAccounts = savedLogins.map(hd => allAccounts.find(a => a.handle === hd)).filter(Boolean);
+
+  return h("div", { style: shell },
+    h("div", { style: { paddingTop: 14, position: "sticky", top: 0, background: "rgba(13,11,12,0.88)", backdropFilter: "blur(14px) saturate(150%)", WebkitBackdropFilter: "blur(14px) saturate(150%)", zIndex: 5, borderBottom: `1px solid ${BORDER}`, boxShadow: "0 4px 20px rgba(0,0,0,0.25)" } },
+      h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 16px 14px" } },
+        h("button", { onClick: () => setShowSwitcher(true), style: { ...navBtn, gap: 6 } },
+          h(LogoMark, { size: 22 }), h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 21, letterSpacing: 0.3, color: TEXT } }, APP_NAME), h(Icon, { path: PATHS.chevronDown, size: 14, color: TEXT_DIM })),
+        h("div", { style: { display: "flex", gap: 13, alignItems: "center" } },
+          h("button", { onClick: () => setShowComposer(true), style: navBtn, "aria-label": "New post" }, h(Icon, { path: PATHS.plus, size: 21 })),
+          h("button", { onClick: reloadAll, style: navBtn, "aria-label": "Refresh" }, h(Icon, { path: PATHS.refresh, size: 19 })),
+          h("button", { onClick: () => { setPrevTab(tab); setTab("activity"); }, style: navBtn, "aria-label": "Activity" }, h(Icon, { path: PATHS.heart, size: 21 })),
+          h("button", { onClick: () => setTab(tab === "messages" ? "home" : "messages"), style: navBtn, "aria-label": "Messages" }, h(Icon, { path: PATHS.send, size: 20, color: tab === "messages" ? ACCENT : TEXT }))))),
+
+    h("div", { ref: scrollRef, onTouchStart: handleTouchStart, onTouchMove: handleTouchMove, onTouchEnd: handleTouchEnd, style: { flex: 1, overflowY: "auto", paddingBottom: 74 } },
+      (pullDistance > 0 || isRefreshing) && h("div", { style: { height: isRefreshing ? 44 : pullDistance, display: "flex", alignItems: "center", justifyContent: "center", transition: isRefreshing ? "height 0.2s ease" : "none", overflow: "hidden" } },
+        h(Icon, { path: PATHS.refresh, size: 18, color: TEXT_DIM, className: isRefreshing ? "spin" : "" })),
+
+      tab === "home" && h(React.Fragment, null,
+        h("div", { style: { display: "flex", gap: 14, padding: "16px 18px", overflowX: "auto", borderBottom: `1px solid ${BORDER}` } },
+          [{ handle: session.handle, hue: session.hue, isYou: true }, ...allAccounts.filter(a => a.handle !== session.handle && activeStory(a.handle) && !isBlockedEitherWay(session.handle, a.handle))].map((u, i) => {
+            const story = activeStory(u.handle);
+            const seen = story && u.isYou ? false : (story && (story.viewers || []).some(v => v.handle === session.handle));
+            const ringBg = !story ? BORDER : (seen ? BORDER : `linear-gradient(135deg, ${ACCENT}, ${AMBER})`);
+            return h("div", { key: u.handle + i, style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6 } },
+              h("div", { style: { position: "relative", width: 54, height: 54 } },
+                h("button", { style: { ...navBtn, width: 54, height: 54, borderRadius: "50%", padding: 2, background: ringBg, boxShadow: story && !seen ? `0 0 0 1px ${BG}, 0 2px 10px rgba(232,64,44,0.35)` : "none" }, onClick: () => story ? openStory(u.handle) : (u.isYou && storyInputRef.current && storyInputRef.current.click()) },
+                  h("div", { style: { background: BG, borderRadius: "50%", padding: 2, width: "100%", height: "100%" } }, h(Avatar, { handle: u.handle, size: 44, image: story ? story.image : avatarOf(u.handle) }))),
+                u.isYou && h("button", { onClick: e => { e.stopPropagation(); storyInputRef.current && storyInputRef.current.click(); }, "aria-label": "Add to story", style: { ...navBtn, position: "absolute", bottom: -2, right: -2, width: 20, height: 20, borderRadius: "50%", background: ACCENT, border: `2px solid ${BG}` } }, h(Icon, { path: PATHS.plus, size: 11, color: "#0D0B0C", strokeWidth: 2.6 }))),
+              h("span", { style: { fontSize: 10.5, color: TEXT_DIM, maxWidth: 56, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, u.isYou ? "Your story" : u.handle));
+          }),
+          h("input", { ref: storyInputRef, type: "file", accept: "image/*,video/*", onChange: handleStoryFile, style: { display: "none" } })),
+
+        visiblePosts.length === 0 && h("div", { style: { textAlign: "center", padding: "70px 30px", color: TEXT_DIM, fontSize: 13.5, lineHeight: 1.6 } },
+          h(Icon, { path: PATHS.camera, size: 34, color: TEXT_DIM }), h("div", { style: { marginTop: 14 } }, "Your feed is empty.", h("br"), "Share your first photo or video to get started.")),
+
+        visiblePosts.map(post => h("div", { key: post.id, style: { margin: "0 14px 16px", borderRadius: 16, overflow: "hidden", background: SURFACE, border: `1px solid ${BORDER}`, boxShadow: "0 6px 20px rgba(0,0,0,0.35)" } },
+          h("button", { onClick: () => goToProfile(post.handle), style: { ...navBtn, display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", width: "100%", textAlign: "left" } },
+            h(Avatar, { handle: post.handle, image: avatarOf(post.handle) }),
+            h("div", { style: { flex: 1 } }, h("div", { style: { fontSize: 13.5, fontWeight: 600 } }, post.handle), h("div", { style: { fontSize: 11, color: TEXT_DIM } }, post.time))),
+          h(MediaBox, { image: post.image, video: post.video, style: { width: "100%", aspectRatio: "1 / 1" } }),
+          h("div", { style: { padding: "10px 16px 14px" } },
+            h("div", { style: { display: "flex", alignItems: "center", gap: 16, marginBottom: 8 } },
+              h("button", { onClick: () => toggleLike(post.id), style: navBtn, "aria-label": "Like" }, h(Icon, { path: PATHS.heart, size: 23, color: (post.likedBy || []).includes(session.handle) ? ACCENT : TEXT, fill: (post.likedBy || []).includes(session.handle) ? ACCENT : "none" })),
+              h("button", { onClick: () => setOpenComments(openComments === post.id ? null : post.id), style: navBtn, "aria-label": "Comment" }, h(Icon, { path: PATHS.comment, size: 22 })),
+              h("button", { onClick: () => post.handle !== session.handle && openConversation(post.handle), style: navBtn, "aria-label": "Message" }, h(Icon, { path: PATHS.send, size: 21 })),
+              h("div", { style: { flex: 1 } }),
+              h("button", { onClick: () => downloadPost(post), style: { ...navBtn, marginRight: 14 }, "aria-label": "Download" }, h(Icon, { path: PATHS.download, size: 20 })),
+              post.handle === session.handle && h("button", { onClick: () => deletePost(post.id), style: { ...navBtn, marginRight: 14 }, "aria-label": "Delete post" }, h(Icon, { path: PATHS.trash, size: 19, color: TEXT_DIM })),
+              post.handle === session.handle && h("button", { onClick: () => addToHighlights(session.handle, { image: post.image, video: post.video }), style: { ...navBtn, marginRight: 14 }, "aria-label": "Add to highlights" }, h(Icon, { path: PATHS.star, size: 19, color: TEXT_DIM })),
+              h("button", { onClick: () => toggleSave(post.id), style: navBtn, "aria-label": "Save" }, h(Icon, { path: PATHS.bookmark, size: 21, color: savedPostIds.includes(post.id) ? AMBER : TEXT, fill: savedPostIds.includes(post.id) ? AMBER : "none" }))),
+            h("div", { style: { fontSize: 13.5, fontWeight: 600, marginBottom: 4 } }, (post.likedBy || []).length.toLocaleString() + " likes"),
+            post.caption && h("div", { style: { fontSize: 13.5, lineHeight: 1.5, marginBottom: 4 } }, h("span", { style: { fontWeight: 600, marginRight: 6 } }, post.handle), post.caption),
+            post.comments.length > 0 && h("button", { onClick: () => setOpenComments(openComments === post.id ? null : post.id), style: { background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 12.5, color: TEXT_DIM } }, `View all ${post.comments.length} comments`),
+            openComments === post.id && h("div", { style: { marginTop: 8 } },
+              post.comments.map((c, i) => h("div", { key: i, style: { fontSize: 13, marginBottom: 4 } }, h("span", { style: { fontWeight: 600, marginRight: 6 } }, c.handle), c.text)),
+              h("div", { style: { display: "flex", gap: 8, marginTop: 8 } },
+                h("input", { value: commentDraft, onChange: e => setCommentDraft(e.target.value), placeholder: "Add a comment...", style: { flex: 1, background: SURFACE_2, border: `1px solid ${BORDER}`, borderRadius: 20, padding: "7px 12px", fontSize: 12.5, color: TEXT, outline: "none" }, onKeyDown: e => e.key === "Enter" && addComment(post.id) }),
+                h("button", { onClick: () => addComment(post.id), style: { background: "none", border: "none", color: ACCENT, fontWeight: 700, fontSize: 12.5, cursor: "pointer" } }, "Post")))))),
+      ),
+
+      tab === "search" && h("div", { style: { padding: 18 } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 8, background: SURFACE_2, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "9px 12px", marginBottom: 18 } },
+          h(Icon, { path: PATHS.search, size: 16, color: TEXT_DIM }),
+          h("input", { placeholder: "Search accounts", value: searchQuery, onChange: e => setSearchQuery(e.target.value), style: { background: "none", border: "none", outline: "none", color: TEXT, fontSize: 13.5, flex: 1 } })),
+        searchQuery.trim()
+          ? (searchResults.length === 0 ? h("div", { style: { textAlign: "center", color: TEXT_DIM, fontSize: 13, padding: "30px 0" } }, "No accounts found.")
+              : searchResults.map(a => h("button", { key: a.handle, onClick: () => goToProfile(a.handle), style: { width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "10px 4px", background: "none", border: "none", cursor: "pointer", textAlign: "left" } },
+                  h(Avatar, { handle: a.handle, size: 44, image: avatarOf(a.handle) }), h("div", null, h("div", { style: { fontSize: 13.5, fontWeight: 600 } }, a.handle), h("div", { style: { fontSize: 11.5, color: TEXT_DIM } }, `${followerCount(a.handle)} followers`)))))
+          : h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 2 } },
+              visiblePosts.length === 0 ? h("div", { style: { gridColumn: "1 / -1", textAlign: "center", color: TEXT_DIM, fontSize: 13, padding: "40px 0" } }, "Search for people, or explore posts here once there are some.")
+                : visiblePosts.map(post => h("button", { key: post.id, onClick: () => goToProfile(post.handle), style: { ...navBtn, aspectRatio: "1 / 1", background: post.image ? `url(${post.image}) center/cover` : (post.video ? SURFACE_2 : SURFACE_2) } })))),
+
+      tab === "reels" && h("div", null,
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px" } },
+          h("span", { style: { fontSize: 14, fontWeight: 700 } }, "Reels"),
+          h("button", { onClick: () => setShowReelComposer(true), style: { ...navBtn, gap: 6, color: ACCENT, fontSize: 12.5, fontWeight: 700 } }, h(Icon, { path: PATHS.plus, size: 16, color: ACCENT }), "Add reel")),
+        reels.length === 0
+          ? h("div", { style: { textAlign: "center", padding: "60px 30px", color: TEXT_DIM, fontSize: 13.5, lineHeight: 1.6 } }, h(Icon, { path: PATHS.film, size: 30, color: TEXT_DIM }), h("div", { style: { marginTop: 14 } }, "No reels yet.", h("br"), "Add a real YouTube video or Shorts link to play it here."))
+          : reels.map(reel => h("div", { key: reel.id, style: { padding: "14px 18px", borderBottom: `1px solid ${BORDER}` } },
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 } },
+                h("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, h(Avatar, { handle: reel.handle, size: 26, image: avatarOf(reel.handle) }), h("span", { style: { fontSize: 12.5, fontWeight: 600 } }, `Added by ${reel.handle}`)),
+                reel.handle === session.handle && h("button", { onClick: () => removeReel(reel.id), style: navBtn, "aria-label": "Remove reel" }, h(Icon, { path: PATHS.trash, size: 17, color: TEXT_DIM }))),
+              h("div", { style: { width: "100%", maxWidth: 260, margin: "0 auto", aspectRatio: "9 / 16", borderRadius: 12, overflow: "hidden", background: "#000" } },
+                h("iframe", { width: "100%", height: "100%", src: `https://www.youtube.com/embed/${reel.youtubeId}`, title: "Reel", frameBorder: "0", allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share", allowFullScreen: true, style: { display: "block" } })),
+              h("div", { style: { textAlign: "center", marginTop: 6 } }, h("a", { href: `https://youtube.com/watch?v=${reel.youtubeId}`, target: "_blank", rel: "noreferrer", style: { fontSize: 11, color: TEXT_DIM } }, "Not playing? Watch on YouTube")),
+              reel.caption && h("div", { style: { fontSize: 13, marginTop: 8, textAlign: "center", color: TEXT } }, reel.caption)))),
+
+      tab === "messages" && !activeChat && !activeGroup && h("div", null,
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px" } },
+          h("span", { style: { fontSize: 14, fontWeight: 700 } }, "Messages"),
+          h("button", { onClick: () => { setNewMsgMode("direct"); setShowNewMessage(true); }, style: { ...navBtn, gap: 6, color: ACCENT, fontSize: 12.5, fontWeight: 700 } }, h(Icon, { path: PATHS.plus, size: 16, color: ACCENT }), "New")),
+        (myConversations.length === 0 && myGroups.length === 0) ? h("div", { style: { textAlign: "center", color: TEXT_DIM, fontSize: 13, padding: "50px 30px" } }, "No conversations yet. Start one with \"New.\"")
+          : h(React.Fragment, null,
+              myGroups.map(g => h("button", { key: g.id, onClick: () => openGroup(g.id), style: { width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "10px 18px", background: "none", border: "none", cursor: "pointer", textAlign: "left" } },
+                h("div", { style: { width: 46, height: 46, borderRadius: "50%", background: SURFACE_2, border: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "center" } }, h(Icon, { path: PATHS.users, size: 20, color: TEXT_DIM })),
+                h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontSize: 13.5, fontWeight: 600 } }, g.name),
+                  h("div", { style: { fontSize: 12, color: TEXT_DIM, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, g.last ? (g.last.from === session.handle ? "You: " : `${g.last.from}: `) + (g.last.text || (g.last.image ? "Photo" : g.last.video ? "Video" : g.last.audio ? "Voice message" : "")) : `${g.members.length} members`)))),
+              myConversations.map(c => h("button", { key: c.key, onClick: () => openConversation(c.contact), style: { width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "10px 18px", background: "none", border: "none", cursor: "pointer", textAlign: "left" } },
+                h(Avatar, { handle: c.contact, size: 46, image: avatarOf(c.contact) }),
+                h("div", { style: { flex: 1, minWidth: 0 } }, h("div", { style: { fontSize: 13.5, fontWeight: 600 } }, c.contact),
+                  h("div", { style: { fontSize: 12, color: TEXT_DIM, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, c.last ? (c.last.from === session.handle ? "You: " : "") + (c.last.text || (c.last.image ? "Photo" : c.last.video ? "Video" : c.last.audio ? "Voice message" : "")) : ""))))),
+        showNewMessage && h("div", { className: "overlay", style: { position: "fixed", inset: 0, background: "rgba(13,11,12,0.72)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 12 }, onClick: () => setShowNewMessage(false) },
+          h("div", { onClick: e => e.stopPropagation(), className: "sheet", style: { width: "100%", maxWidth: 460, background: SURFACE, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, maxHeight: "78%", overflowY: "auto" } },
+            h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 } }, h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 17 } }, newMsgMode === "group" ? "New group" : "New message"), h("button", { onClick: () => setShowNewMessage(false), style: { background: "none", border: "none", cursor: "pointer" } }, h(Icon, { path: PATHS.x, size: 19 }))),
+            h("div", { style: { display: "flex", gap: 8, marginBottom: 14 } },
+              h("button", { onClick: () => setNewMsgMode("direct"), style: { flex: 1, padding: "8px 0", borderRadius: 8, border: `1px solid ${BORDER}`, background: newMsgMode === "direct" ? SURFACE_2 : "none", color: newMsgMode === "direct" ? TEXT : TEXT_DIM, fontSize: 12.5, fontWeight: 600, cursor: "pointer" } }, "Direct message"),
+              h("button", { onClick: () => setNewMsgMode("group"), style: { flex: 1, padding: "8px 0", borderRadius: 8, border: `1px solid ${BORDER}`, background: newMsgMode === "group" ? SURFACE_2 : "none", color: newMsgMode === "group" ? TEXT : TEXT_DIM, fontSize: 12.5, fontWeight: 600, cursor: "pointer" } }, "Group")),
+            newMsgMode === "group" && groupSelection.length > 0 && h("input", { style: { ...inputStyle, marginBottom: 10 }, placeholder: `Group name (default: ${groupSelection.slice(0, 3).join(", ")})`, value: groupName, onChange: e => setGroupName(e.target.value) }),
+            h("input", { style: { ...inputStyle, marginBottom: 12 }, placeholder: "Search accounts", value: newMsgQuery, onChange: e => setNewMsgQuery(e.target.value) }),
+            newMsgResults.length === 0 ? h("div", { style: { textAlign: "center", color: TEXT_DIM, fontSize: 13, padding: "20px 0" } }, "No matching accounts. Create another account on this device to test messaging.")
+              : newMsgResults.map(a => h("button", {
+                  key: a.handle,
+                  onClick: () => newMsgMode === "group" ? toggleGroupMember(a.handle) : openConversation(a.handle),
+                  style: { width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "8px 4px", background: "none", border: "none", cursor: "pointer", textAlign: "left" },
+                },
+                  h(Avatar, { handle: a.handle, size: 40, image: avatarOf(a.handle) }),
+                  h("span", { style: { flex: 1, fontSize: 13.5, fontWeight: 600 } }, a.handle),
+                  newMsgMode === "group" && groupSelection.includes(a.handle) && h(Icon, { path: PATHS.check, size: 18, color: ACCENT }))),
+            newMsgMode === "group" && h("button", { onClick: createGroup, disabled: groupSelection.length === 0, style: { width: "100%", marginTop: 14, padding: "12px 0", borderRadius: 10, border: "none", background: groupSelection.length ? `linear-gradient(135deg, ${ACCENT}, ${AMBER})` : BORDER, color: groupSelection.length ? "#0D0B0C" : TEXT_DIM, fontSize: 14, fontWeight: 700, cursor: groupSelection.length ? "pointer" : "default" } }, `Create group${groupSelection.length ? ` (${groupSelection.length + 1})` : ""}`)))),
+
+      tab === "messages" && (activeChat || activeGroup) && h("div", { style: { display: "flex", flexDirection: "column", minHeight: "60vh" } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderBottom: `1px solid ${BORDER}` } },
+          h("button", { onClick: () => { setActiveChat(null); setActiveGroup(null); }, style: navBtn, "aria-label": "Back" }, h(Icon, { path: PATHS.arrowLeft, size: 20 })),
+          activeGroup
+            ? h(React.Fragment, null,
+                h("div", { style: { width: 30, height: 30, borderRadius: "50%", background: SURFACE_2, border: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "center" } }, h(Icon, { path: PATHS.users, size: 15, color: TEXT_DIM })),
+                h("div", null,
+                  h("div", { style: { fontSize: 13.5, fontWeight: 600 } }, (groups.find(g => g.id === activeGroup) || {}).name),
+                  h("div", { style: { fontSize: 11, color: TEXT_DIM } }, `${((groups.find(g => g.id === activeGroup) || {}).members || []).length} members`)))
+            : h(React.Fragment, null, h(Avatar, { handle: activeChat, size: 30, image: avatarOf(activeChat) }), h("span", { style: { fontSize: 13.5, fontWeight: 600 } }, activeChat))),
+        h("div", { style: { flex: 1, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 } },
+          (chats[activeGroup ? `group:${activeGroup}` : pairKey(session.handle, activeChat)] || []).length === 0 && h("div", { style: { textAlign: "center", color: TEXT_DIM, fontSize: 12.5, marginTop: 30 } }, activeGroup ? "No messages yet. Say hello to the group." : `No messages yet. Say hello to ${activeChat}.`),
+          (chats[activeGroup ? `group:${activeGroup}` : pairKey(session.handle, activeChat)] || []).map((m, i) => h("div", { key: i, style: { display: "flex", flexDirection: "column", alignItems: m.from === session.handle ? "flex-end" : "flex-start" } },
+            activeGroup && m.from !== session.handle && h("span", { style: { fontSize: 10.5, color: TEXT_DIM, marginBottom: 2 } }, m.from),
+            m.image ? h("img", { src: m.image, style: { maxWidth: "60%", borderRadius: 12 } })
+              : m.video ? h("video", { src: m.video, controls: true, style: { maxWidth: "60%", borderRadius: 12 } })
+              : m.audio ? h("audio", { src: m.audio, controls: true, style: { maxWidth: "70%" } })
+              : h("div", { style: { maxWidth: "72%", padding: "8px 13px", borderRadius: 16, fontSize: 13, background: m.from === session.handle ? ACCENT : SURFACE_2, color: m.from === session.handle ? "#0D0B0C" : TEXT } }, m.text)))),
+        showEmoji && h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, padding: "8px 16px", borderTop: `1px solid ${BORDER}` } },
+          EMOJIS.map(em => h("button", { key: em, onClick: () => setMessageDraft(d => d + em), style: { ...navBtn, fontSize: 20 } }, em))),
+        h("div", { style: { display: "flex", gap: 10, padding: "10px 16px 16px", alignItems: "center" } },
+          h("button", { onClick: () => setShowEmoji(s => !s), style: navBtn, "aria-label": "Emoji" }, h(Icon, { path: PATHS.smiley, size: 20, color: showEmoji ? ACCENT : TEXT })),
+          h("button", { onClick: () => chatFileRef.current && chatFileRef.current.click(), style: navBtn, "aria-label": "Attach" }, h(Icon, { path: PATHS.image, size: 20 })),
+          h("input", { ref: chatFileRef, type: "file", accept: "image/*,video/*", onChange: handleChatFile, style: { display: "none" } }),
+          h("button", { onClick: () => isRecording ? stopRecording() : startRecording(), style: navBtn, "aria-label": isRecording ? "Stop recording" : "Record voice message" }, h(Icon, { path: isRecording ? PATHS.stop : PATHS.mic, size: 20, color: isRecording ? ACCENT : TEXT })),
+          isRecording && h("span", { style: { fontSize: 11.5, color: ACCENT } }, "Recording..."),
+          h("input", { value: messageDraft, onChange: e => setMessageDraft(e.target.value), placeholder: "Message...", style: { flex: 1, background: SURFACE_2, border: `1px solid ${BORDER}`, borderRadius: 20, padding: "9px 14px", fontSize: 13, color: TEXT, outline: "none" }, onKeyDown: e => e.key === "Enter" && sendMessage() }),
+          h("button", { onClick: () => sendMessage(), style: { background: "none", border: "none", cursor: "pointer" }, "aria-label": "Send" }, h(Icon, { path: PATHS.send, size: 20, color: ACCENT })))),
+
+      tab === "activity" && h("div", { style: { padding: 18 } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 18 } },
+          h("button", { onClick: () => setTab(prevTab), style: navBtn }, h(Icon, { path: PATHS.arrowLeft, size: 20 })),
+          h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 20 } }, "Activity")),
+        myActivity.length === 0 ? h("div", { style: { textAlign: "center", color: TEXT_DIM, fontSize: 13, padding: "50px 0" } }, "No activity yet.")
+          : myActivity.map(e => h("div", { key: e.id, style: { display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: `1px solid ${BORDER}` } },
+              h(Avatar, { handle: e.actor, size: 40, image: avatarOf(e.actor) }),
+              h("div", { style: { flex: 1, fontSize: 13.5 } },
+                h("span", { style: { fontWeight: 700 } }, e.actor), " ",
+                e.type === "follow" ? "started following you" : e.type === "like" ? "liked your post" : `commented: "${e.text}"`,
+                h("div", { style: { fontSize: 11.5, color: TEXT_DIM, marginTop: 2 } }, relTime(e.time)))))),
+
+      tab === "profile" && h("div", { style: { padding: 18 } },
+        !isOwnProfile && h("button", { onClick: () => setTab(prevTab), style: { ...navBtn, marginBottom: 14 } }, h(Icon, { path: PATHS.arrowLeft, size: 20 })),
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 } },
+          h("div", { style: { display: "flex", alignItems: "center", gap: 18 } },
+            h(Avatar, { handle: profileInfo.handle, size: 72, image: avatarOf(profileInfo.handle) }),
+            h("div", { style: { display: "flex", gap: 22 } },
+              h("div", { style: { textAlign: "center" } }, h("div", { style: { fontSize: 16, fontWeight: 700 } }, profilePosts.length), h("div", { style: { fontSize: 11.5, color: TEXT_DIM } }, "Posts")),
+              h("div", { style: { textAlign: "center" } }, h("div", { style: { fontSize: 16, fontWeight: 700 } }, followerCount(profileHandle)), h("div", { style: { fontSize: 11.5, color: TEXT_DIM } }, "Followers")),
+              h("div", { style: { textAlign: "center" } }, h("div", { style: { fontSize: 16, fontWeight: 700 } }, followingCount(profileHandle)), h("div", { style: { fontSize: 11.5, color: TEXT_DIM } }, "Following")))),
+          isOwnProfile && h("button", { onClick: () => { setSettingsView("main"); setShowSettings(true); }, style: navBtn, "aria-label": "Settings" }, h(Icon, { path: PATHS.gear, size: 21, color: TEXT_DIM }))),
+        h("div", { style: { fontSize: 13.5, fontWeight: 700, marginBottom: 2 } }, profileInfo.handle, profileInfo.private && h(Icon, { path: PATHS.lock, size: 12, color: TEXT_DIM })),
+        h("div", { style: { fontSize: 12.5, color: TEXT_DIM, marginBottom: 14 } }, profileInfo.bio || (isOwnProfile ? "Add a bio in Settings." : "")),
+
+        (highlights[profileHandle] || []).length > 0 && !blockedEitherWay && h("div", { style: { display: "flex", gap: 16, overflowX: "auto", marginBottom: 18 } },
+          (highlights[profileHandle] || []).map(hl => h("button", { key: hl.id, onClick: () => setViewingHighlight(hl), style: { ...navBtn, flexDirection: "column", gap: 6, flexShrink: 0 } },
+            h("div", { style: { width: 58, height: 58, borderRadius: "50%", border: `1.5px solid ${BORDER}`, overflow: "hidden", background: hl.image ? `url(${hl.image}) center/cover` : SURFACE_2, display: "flex", alignItems: "center", justifyContent: "center" } },
+              !hl.image && hl.video && h(Icon, { path: PATHS.video, size: 18, color: TEXT_DIM })),
+            h("span", { style: { fontSize: 10, color: TEXT_DIM } }, "Highlight")))),
+
+        blockedEitherWay ? h("div", { style: { textAlign: "center", padding: "40px 10px", color: TEXT_DIM, fontSize: 13 } },
+          iBlockedThem ? h(React.Fragment, null, "You've blocked this account.", h("br"), h("button", { onClick: () => toggleBlock(profileHandle), style: { marginTop: 10, background: "none", border: `1px solid ${BORDER}`, borderRadius: 8, padding: "8px 16px", color: TEXT, cursor: "pointer" } }, "Unblock")) : "This account is unavailable.")
+          : h(React.Fragment, null,
+              !isOwnProfile && h("div", { style: { display: "flex", gap: 8, marginBottom: 18 } },
+                h("button", { onClick: () => toggleFollow(profileHandle), style: { flex: 1, padding: "10px 0", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700, border: isFollowing(profileHandle) ? `1px solid ${BORDER}` : "none", background: isFollowing(profileHandle) ? "transparent" : `linear-gradient(135deg, ${ACCENT}, ${AMBER})`, color: isFollowing(profileHandle) ? TEXT : "#0D0B0C", boxShadow: isFollowing(profileHandle) ? "none" : "0 4px 14px rgba(232,64,44,0.32)" } }, isFollowing(profileHandle) ? "Following" : "Follow"),
+                h("button", { onClick: () => toggleBlock(profileHandle), style: { padding: "10px 16px", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700, border: `1px solid ${BORDER}`, background: "transparent", color: TEXT_DIM } }, "Block")),
+              isOwnProfile && h("div", { style: { display: "flex", gap: 20, borderBottom: `1px solid ${BORDER}`, marginBottom: 12 } },
+                h("button", { onClick: () => setProfileSubTab("posts"), style: { ...navBtn, padding: "8px 0", borderBottom: profileSubTab === "posts" ? `2px solid ${ACCENT}` : "2px solid transparent", fontSize: 12.5, color: profileSubTab === "posts" ? TEXT : TEXT_DIM, fontWeight: 600 } }, "Posts"),
+                h("button", { onClick: () => setProfileSubTab("saved"), style: { ...navBtn, padding: "8px 0", borderBottom: profileSubTab === "saved" ? `2px solid ${ACCENT}` : "2px solid transparent", fontSize: 12.5, color: profileSubTab === "saved" ? TEXT : TEXT_DIM, fontWeight: 600 } }, "Saved")),
+              !canSeeThisGrid ? h("div", { style: { textAlign: "center", padding: "50px 20px", color: TEXT_DIM, fontSize: 13 } }, h(Icon, { path: PATHS.lock, size: 26, color: TEXT_DIM }), h("div", { style: { marginTop: 10 } }, "This account is private.", h("br"), "Follow to see their photos and videos.")) :
+              (() => {
+                const gridPosts = isOwnProfile && profileSubTab === "saved" ? savedPosts : profilePosts;
+                if (gridPosts.length === 0) return h("div", { style: { textAlign: "center", padding: "40px 10px", color: TEXT_DIM, fontSize: 13, border: `1px dashed ${BORDER}`, borderRadius: 12 } }, isOwnProfile && profileSubTab === "saved" ? "Nothing saved yet." : "Nothing here yet.");
+                return h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 2 } }, gridPosts.map(post => h("div", { key: post.id, style: { aspectRatio: "1 / 1", background: post.image ? `url(${post.image}) center/cover` : SURFACE_2, display: "flex", alignItems: "center", justifyContent: "center" } }, post.video && h(Icon, { path: PATHS.video, size: 18, color: TEXT_DIM }))));
+              })())
+      )
+    ),
+
+    h("div", { style: { position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 460, display: "flex", alignItems: "center", justifyContent: "space-around", padding: "10px 10px", background: "rgba(23,20,21,0.88)", backdropFilter: "blur(14px) saturate(150%)", WebkitBackdropFilter: "blur(14px) saturate(150%)", borderTop: `1px solid ${BORDER}`, boxShadow: "0 -4px 20px rgba(0,0,0,0.25)" } },
+      h(NavIcon, { active: tab === "home", path: PATHS.home, onClick: () => setTab("home") }),
+      h(NavIcon, { active: tab === "search", path: PATHS.search, onClick: () => setTab("search") }),
+      h(NavIcon, { active: tab === "reels", path: PATHS.film, onClick: () => setTab("reels") }),
+      h(NavIcon, { active: tab === "messages", path: PATHS.comment, onClick: () => setTab("messages") }),
+      h(NavIcon, { active: tab === "profile", path: PATHS.user, onClick: () => { setViewingProfile(null); setProfileSubTab("posts"); setTab("profile"); } })),
+
+    showComposer && h("div", { className: "overlay", style: { position: "fixed", inset: 0, background: "rgba(13,11,12,0.72)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 10 }, onClick: () => !posting && setShowComposer(false) },
+      h("div", { onClick: e => e.stopPropagation(), className: "sheet", style: { width: "100%", maxWidth: 460, background: SURFACE, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, maxHeight: "85%", overflowY: "auto" } },
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 } }, h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 18 } }, "New post"), h("button", { onClick: () => setShowComposer(false), style: { background: "none", border: "none", cursor: "pointer" } }, h(Icon, { path: PATHS.x, size: 20 }))),
+        !draftMedia
+          ? h(React.Fragment, null,
+              h("button", { onClick: () => fileInputRef.current && fileInputRef.current.click(), style: { width: "100%", aspectRatio: "1 / 1", border: `1.5px dashed ${BORDER}`, borderRadius: 12, background: SURFACE_2, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, cursor: "pointer", color: TEXT_DIM } },
+                h(Icon, { path: PATHS.camera, size: 30, color: TEXT_DIM }), h("span", { style: { fontSize: 13 } }, "Take a photo, or choose from your gallery"), h("span", { style: { fontSize: 11 } }, "Photos and videos both work")))
+          : h("div", { style: { width: "100%", aspectRatio: "1 / 1", borderRadius: 12, overflow: "hidden", marginBottom: 14, position: "relative" } },
+              h(MediaBox, { image: draftIsVideo ? null : draftMedia, video: draftIsVideo ? draftMedia : null, style: { width: "100%", height: "100%" } }),
+              h("button", { onClick: () => { setDraftMedia(null); setDraftIsVideo(false); }, style: { position: "absolute", top: 8, right: 8, background: "rgba(13,11,12,0.72)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", border: "none", borderRadius: "50%", width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" } }, h(Icon, { path: PATHS.x, size: 15 }))),
+        h("input", { ref: fileInputRef, type: "file", accept: "image/*,video/*", onChange: handleFile, style: { display: "none" } }),
+        h("textarea", { value: draftCaption, onChange: e => setDraftCaption(e.target.value), placeholder: "Write a caption...", rows: 3, style: { width: "100%", marginTop: 14, background: SURFACE_2, border: `1px solid ${BORDER}`, borderRadius: 10, padding: 12, color: TEXT, fontSize: 13.5, fontFamily: BODY_FONT, outline: "none", resize: "none", boxSizing: "border-box" } }),
+        h("button", { onClick: submitPost, disabled: !draftMedia || posting, style: { width: "100%", marginTop: 14, padding: "12px 0", borderRadius: 10, border: "none", background: draftMedia ? `linear-gradient(135deg, ${ACCENT}, ${AMBER})` : BORDER, color: draftMedia ? "#0D0B0C" : TEXT_DIM, fontSize: 14, fontWeight: 700, cursor: draftMedia ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: draftMedia ? "0 4px 14px rgba(232,64,44,0.32)" : "none" } }, posting ? h("span", { className: "spin" }, "\u25CC") : "Share"))),
+
+    showReelComposer && h("div", { className: "overlay", style: { position: "fixed", inset: 0, background: "rgba(13,11,12,0.72)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 10 }, onClick: () => setShowReelComposer(false) },
+      h("div", { onClick: e => e.stopPropagation(), className: "sheet", style: { width: "100%", maxWidth: 460, background: SURFACE, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18 } },
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 } }, h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 18 } }, "Add a reel"), h("button", { onClick: () => setShowReelComposer(false), style: { background: "none", border: "none", cursor: "pointer" } }, h(Icon, { path: PATHS.x, size: 20 }))),
+        h("label", { style: smallLabel }, "YouTube video or Shorts link"),
+        h("input", { style: { ...inputStyle, marginBottom: 10 }, placeholder: "https://youtube.com/shorts/...", value: reelUrl, onChange: e => setReelUrl(e.target.value) }),
+        h("label", { style: smallLabel }, "Caption (optional)"),
+        h("input", { style: inputStyle, value: reelCaption, onChange: e => setReelCaption(e.target.value) }),
+        reelError && h("div", { style: { color: ACCENT, fontSize: 12.5, marginTop: 10 } }, reelError),
+        h("button", { onClick: submitReel, style: { width: "100%", marginTop: 14, padding: "12px 0", borderRadius: 10, border: "none", background: `linear-gradient(135deg, ${ACCENT}, ${AMBER})`, color: "#0D0B0C", boxShadow: "0 4px 14px rgba(232,64,44,0.32)", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Add reel"),
+        h("div", { style: { fontSize: 11, color: TEXT_DIM, textAlign: "center", marginTop: 14, lineHeight: 1.5 } }, "Plays via YouTube's own embed player. If a video doesn't load, its creator has disabled embedding — the link below still lets you watch it."))),
+
+    viewingStory && stories[viewingStory] && isStoryActive(stories[viewingStory]) && h("div", { style: { position: "fixed", inset: 0, background: "#000", zIndex: 18, display: "flex", flexDirection: "column" } },
+      h("div", { style: { height: 2.5, background: "rgba(255,255,255,0.25)", margin: "10px 14px 0" } }, h("div", { style: { height: "100%", width: "100%", background: TEXT } })),
+      h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "12px 16px" } },
+        h("button", { onClick: () => { setViewingStory(null); goToProfile(viewingStory); }, style: { ...navBtn, gap: 8, flex: 1 } },
+          h(Avatar, { handle: viewingStory, size: 30, image: avatarOf(viewingStory) }),
+          h("span", { style: { color: TEXT, fontSize: 13, fontWeight: 700 } }, viewingStory),
+          h("span", { style: { color: TEXT_DIM, fontSize: 11.5 } }, relTime(stories[viewingStory].time))),
+        h("button", { onClick: () => setViewingStory(null), style: navBtn, "aria-label": "Close" }, h(Icon, { path: PATHS.x, size: 22, color: TEXT }))),
+      h("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } },
+        stories[viewingStory].video
+          ? h("video", { src: stories[viewingStory].video, controls: true, autoPlay: true, style: { maxWidth: "100%", maxHeight: "100%" } })
+          : h("img", { src: stories[viewingStory].image, style: { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" } })),
+      viewingStory === session.handle && h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 18px 14px" } },
+        h("button", { onClick: () => setShowStoryViewers(true), style: { ...navBtn, gap: 8, color: TEXT } },
+          h(Icon, { path: PATHS.user, size: 16, color: TEXT }), h("span", { style: { fontSize: 12.5 } }, `${(stories[viewingStory].viewers || []).length} views`)),
+        h("div", { style: { display: "flex", gap: 18 } },
+          h("button", { onClick: () => addToHighlights(session.handle, { image: stories[viewingStory].image, video: stories[viewingStory].video }), style: navBtn, "aria-label": "Add to highlights" }, h(Icon, { path: PATHS.star, size: 19, color: TEXT })),
+          h("button", { onClick: () => deleteStory(viewingStory), style: navBtn, "aria-label": "Delete story" }, h(Icon, { path: PATHS.trash, size: 19, color: TEXT }))))),
+
+    showStoryViewers && viewingStory && h("div", { className: "overlay", style: { position: "fixed", inset: 0, background: "rgba(13,11,12,0.72)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 19 }, onClick: () => setShowStoryViewers(false) },
+      h("div", { onClick: e => e.stopPropagation(), className: "sheet", style: { width: "100%", maxWidth: 460, background: SURFACE, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, maxHeight: "70%", overflowY: "auto" } },
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 } }, h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 18 } }, "Seen by"), h("button", { onClick: () => setShowStoryViewers(false), style: { background: "none", border: "none", cursor: "pointer" } }, h(Icon, { path: PATHS.x, size: 20 }))),
+        (stories[viewingStory].viewers || []).length === 0 ? h("div", { style: { textAlign: "center", color: TEXT_DIM, fontSize: 13, padding: "20px 0" } }, "No views yet.")
+          : [...(stories[viewingStory].viewers || [])].sort((a, b) => b.time - a.time).map(v => h("div", { key: v.handle, style: { display: "flex", alignItems: "center", gap: 12, padding: "8px 0" } },
+              h(Avatar, { handle: v.handle, size: 38, image: avatarOf(v.handle) }),
+              h("span", { style: { flex: 1, fontSize: 13.5, fontWeight: 600 } }, v.handle),
+              h("span", { style: { fontSize: 11.5, color: TEXT_DIM } }, relTime(v.time)))))),
+
+    viewingHighlight && h("div", { style: { position: "fixed", inset: 0, background: "#000", zIndex: 18, display: "flex", flexDirection: "column" } },
+      h("div", { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "12px 16px", gap: 16 } },
+        viewingHighlight.ownerHandle === session.handle && h("button", { onClick: () => removeHighlight(viewingHighlight), style: navBtn, "aria-label": "Remove from highlights" }, h(Icon, { path: PATHS.trash, size: 20, color: TEXT })),
+        h("button", { onClick: () => setViewingHighlight(null), style: navBtn, "aria-label": "Close" }, h(Icon, { path: PATHS.x, size: 22, color: TEXT }))),
+      h("div", { style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } },
+        viewingHighlight.video
+          ? h("video", { src: viewingHighlight.video, controls: true, autoPlay: true, style: { maxWidth: "100%", maxHeight: "100%" } })
+          : h("img", { src: viewingHighlight.image, style: { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" } }))),
+
+    showSwitcher && h("div", { className: "overlay", style: { position: "fixed", inset: 0, background: "rgba(13,11,12,0.72)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 15 }, onClick: () => { setShowSwitcher(false); setAddingAccount(false); } },
+      h("div", { onClick: e => e.stopPropagation(), className: "sheet", style: { width: "100%", maxWidth: 460, background: SURFACE, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, maxHeight: "80%", overflowY: "auto" } },
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 } }, h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 18 } }, addingAccount ? "Add account" : "Switch account"), h("button", { onClick: () => { setShowSwitcher(false); setAddingAccount(false); }, style: { background: "none", border: "none", cursor: "pointer" } }, h(Icon, { path: PATHS.x, size: 20 }))),
+        addingAccount
+          ? h(AuthScreen, { embedded: true, onAuth: handleAuth, onResetPassword: handleResetPassword, flashToast, onDone: () => { setAddingAccount(false); setShowSwitcher(false); } })
+          : h(React.Fragment, null,
+              switcherAccounts.map(a => h("button", { key: a.handle, onClick: () => switchAccount(a.handle), style: { width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "9px 4px", background: "none", border: "none", cursor: "pointer", textAlign: "left" } },
+                h(Avatar, { handle: a.handle, size: 40, image: avatarOf(a.handle) }), h("span", { style: { fontSize: 13.5, fontWeight: a.handle === session.handle ? 700 : 500, color: a.handle === session.handle ? TEXT : TEXT_DIM } }, a.handle), a.handle === session.handle && h("span", { style: { marginLeft: "auto", fontSize: 11, color: ACCENT } }, "Current"))),
+              h("button", { onClick: () => setAddingAccount(true), style: { width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "12px 4px", marginTop: 6, background: "none", border: "none", cursor: "pointer", color: ACCENT, fontWeight: 700, fontSize: 13.5 } }, h(Icon, { path: PATHS.plus, size: 18, color: ACCENT }), "Add account")))),
+
+    showSettings && h("div", { className: "overlay", style: { position: "fixed", inset: 0, background: "rgba(13,11,12,0.72)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 15 }, onClick: () => setShowSettings(false) },
+      h(SettingsPanel, { session, allAccounts, settingsView, setSettingsView, onClose: () => setShowSettings(false), onSave: patch => { updateAccount(session.handle, patch); flashToast("Updated"); }, onUnblock: (h2) => toggleBlock(h2), onLogout: () => { setShowSettings(false); logOut(); } })),
+
+    toast && h("div", { style: { position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", background: SURFACE_2, border: `1px solid ${BORDER}`, padding: "8px 16px", borderRadius: 20, fontSize: 12.5, zIndex: 20 } }, toast)
+  );
+}
+
+function SettingsPanel({ session, allAccounts, settingsView, setSettingsView, onClose, onSave, onUnblock, onLogout }) {
+  const [bio, setBio] = useState(session.bio || "");
+  const [email, setEmail] = useState(session.email || "");
+  const [phone, setPhone] = useState(session.phone || "");
+  const [avatar, setAvatar] = useState(session.avatar || null);
+  const avatarInputRef = useRef(null);
+  const [isPrivate, setIsPrivate] = useState(!!session.private);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [error, setError] = useState("");
+  const blockedList = (session.blocked || []).map(hd => allAccounts.find(a => a.handle === hd)).filter(Boolean);
+  const handleAvatarFile = e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => setAvatar(reader.result);
+    reader.readAsDataURL(f);
+    e.target.value = "";
+  };
+
+  const save = () => {
+    setError("");
+    const patch = { bio: bio.trim(), email: email.trim(), phone: phone.trim(), private: isPrivate, avatar };
+    if (newPassword) {
+      if (currentPassword !== session.password) { setError("Current password is wrong."); return; }
+      patch.password = newPassword;
+    }
+    onSave(patch);
+    onClose();
+  };
+
+  return h("div", { onClick: e => e.stopPropagation(), className: "sheet", style: { width: "100%", maxWidth: 460, background: SURFACE, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 18, maxHeight: "85%", overflowY: "auto" } },
+    h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 16 } },
+      settingsView !== "main" && h("button", { onClick: () => setSettingsView("main"), style: { background: "none", border: "none", cursor: "pointer" } }, h(Icon, { path: PATHS.arrowLeft, size: 19 })),
+      h("span", { style: { fontFamily: DISPLAY_FONT, fontStyle: "italic", fontSize: 18, flex: 1 } }, settingsView === "main" ? "Settings" : "Blocked accounts"),
+      h("button", { onClick: onClose, style: { background: "none", border: "none", cursor: "pointer" } }, h(Icon, { path: PATHS.x, size: 20 }))),
+
+    settingsView === "blocked"
+      ? (blockedList.length === 0 ? h("div", { style: { textAlign: "center", color: TEXT_DIM, fontSize: 13, padding: "30px 0" } }, "You haven't blocked anyone.")
+          : blockedList.map(a => h("div", { key: a.handle, style: { display: "flex", alignItems: "center", gap: 12, padding: "8px 0" } },
+              h(Avatar, { handle: a.handle, size: 38, image: a.avatar || null }), h("span", { style: { flex: 1, fontSize: 13.5, fontWeight: 600 } }, a.handle),
+              h("button", { onClick: () => onUnblock(a.handle), style: { border: `1px solid ${BORDER}`, background: "none", borderRadius: 8, padding: "6px 12px", color: TEXT, fontSize: 12, cursor: "pointer" } }, "Unblock"))))
+      : h(React.Fragment, null,
+          h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginBottom: 18 } },
+            h(Avatar, { handle: session.handle, size: 76, image: avatar }),
+            h("div", { style: { display: "flex", gap: 10 } },
+              h("button", { onClick: () => avatarInputRef.current && avatarInputRef.current.click(), style: { border: `1px solid ${BORDER}`, background: "none", borderRadius: 8, padding: "6px 14px", color: TEXT, fontSize: 12, cursor: "pointer" } }, "Change photo"),
+              avatar && h("button", { onClick: () => setAvatar(null), style: { border: `1px solid ${BORDER}`, background: "none", borderRadius: 8, padding: "6px 14px", color: TEXT_DIM, fontSize: 12, cursor: "pointer" } }, "Remove")),
+            h("input", { ref: avatarInputRef, type: "file", accept: "image/*", onChange: handleAvatarFile, style: { display: "none" } })),
+          h("label", { style: smallLabel }, "Bio"),
+          h("input", { style: { ...inputStyle, marginBottom: 10 }, value: bio, onChange: e => setBio(e.target.value), placeholder: "Say something about yourself" }),
+          h("label", { style: smallLabel }, "Email"),
+          h("input", { style: { ...inputStyle, marginBottom: 10 }, value: email, onChange: e => setEmail(e.target.value), placeholder: "you@example.com" }),
+          h("label", { style: smallLabel }, "Phone"),
+          h("input", { style: { ...inputStyle, marginBottom: 16 }, value: phone, onChange: e => setPhone(e.target.value), placeholder: "+1 555 000 0000" }),
+
+          h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 0", borderTop: `1px solid ${BORDER}`, borderBottom: `1px solid ${BORDER}`, marginBottom: 12 } },
+            h("div", null, h("div", { style: { fontSize: 13.5, fontWeight: 600 } }, "Private account"), h("div", { style: { fontSize: 11.5, color: TEXT_DIM, marginTop: 2 } }, "Only approved followers see your posts")),
+            h("button", { onClick: () => setIsPrivate(v => !v), style: { width: 44, height: 26, borderRadius: 13, border: "none", cursor: "pointer", background: isPrivate ? ACCENT : BORDER, position: "relative" } },
+              h("div", { style: { position: "absolute", top: 3, left: isPrivate ? 21 : 3, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "left 0.15s" } }))),
+
+          h("button", { onClick: () => setSettingsView("blocked"), style: { width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 0", background: "none", border: "none", cursor: "pointer", color: TEXT, fontSize: 13.5, fontWeight: 600, textAlign: "left" } }, h(Icon, { path: PATHS.block, size: 17, color: TEXT_DIM }), "Blocked accounts", h("span", { style: { marginLeft: "auto", color: TEXT_DIM, fontSize: 12 } }, (session.blocked || []).length)),
+
+          h("label", { style: { ...smallLabel, marginTop: 10 } }, "Current password (only needed to change password)"),
+          h("input", { style: { ...inputStyle, marginBottom: 10 }, type: "password", value: currentPassword, onChange: e => setCurrentPassword(e.target.value) }),
+          h("label", { style: smallLabel }, "New password"),
+          h("input", { style: { ...inputStyle, marginBottom: 10 }, type: "password", value: newPassword, onChange: e => setNewPassword(e.target.value) }),
+          error && h("div", { style: { color: ACCENT, fontSize: 12.5, marginBottom: 10 } }, error),
+          h("button", { onClick: save, style: { width: "100%", padding: "12px 0", borderRadius: 10, border: "none", background: `linear-gradient(135deg, ${ACCENT}, ${AMBER})`, color: "#0D0B0C", boxShadow: "0 4px 14px rgba(232,64,44,0.32)", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Save changes"),
+          h("button", { onClick: onLogout, style: { width: "100%", padding: "12px 0", marginTop: 10, borderRadius: 10, border: `1px solid ${BORDER}`, background: "none", color: TEXT_DIM, fontSize: 13.5, fontWeight: 600, cursor: "pointer" } }, "Log out"),
+          h("div", { style: { fontSize: 11, color: TEXT_DIM, textAlign: "center", marginTop: 16, lineHeight: 1.5 } }, "Stored on this device only — no verification email or text is actually sent.")));
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(h(Framegram));
+</script>
+</body>
+</html>
